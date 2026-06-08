@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-06-07
+
+### Changed
+
+- **Consumer discovery is now dynamic — `CONSUMERS.txt` removed.**
+  `scripts/bump-consumers.sh` enumerates kfet repos via `gh repo list` and
+  inspects each `release.yml` (GitHub code search is deliberately avoided — its
+  index lags fresh pushes and under-reports). Added a `release` fir skill at
+  `.fir/skills/release/SKILL.md` documenting release + rollout.
+
 ## [0.1.0] - 2026-06-07
 
 ### Added
