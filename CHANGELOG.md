@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-06-07
+
+### Fixed
+
+- **Robust consumer discovery.** `bump-consumers.sh` now fetches each
+  `release.yml` via the GitHub raw media type with retries (the prior base64
+  pipeline under `pipefail` silently dropped repos, finding only 2-3 of 8).
+  Discovery is now stable. Note: `kfet/harborrs` is a redirect alias of
+  `kfet/harb` (same repo id) so there are 8 distinct consumers, not 9.
+
 ## [0.2.0] - 2026-06-07
 
 ### Changed

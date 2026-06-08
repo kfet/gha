@@ -1,28 +1,31 @@
 #!/usr/bin/env bash
 # Discover every kfet repo that pins kfet/gha/release-guard and bump the pin to
-# a target SHA. Discovery is dynamic — it enumerates kfet repos and inspects each
-# release.yml (GitHub *code search* is NOT used: its index lags fresh pushes).
+# a target SHA. Discovery is dynamic — it enumerates kfet repos and reads each
+# release.yml via the GitHub API (raw media type, with retries). GitHub *code
+# search* is deliberately NOT used: its index lags fresh pushes.
 #
 # Usage: scripts/bump-consumers.sh [<sha>] [--dry-run]
 #   <sha> defaults to kfet/gha origin/main HEAD.
-set -euo pipefail
+set -uo pipefail
 DRY=0; SHA=""
 for a in "$@"; do case "$a" in --dry-run) DRY=1;; *) SHA="$a";; esac; done
 [ -n "$SHA" ] || SHA="$(git ls-remote https://github.com/kfet/gha main | cut -f1)"
 echo "Target: kfet/gha/release-guard@$SHA  (dry-run=$DRY)"
 
-# release.yml content on a repo's default branch (one retry on transient failure)
+# raw release.yml on a repo's default branch; retry up to 4x to absorb flaky API
 fetch_release_yml() {
-  local repo="$1" out
-  out="$(gh api "repos/$repo/contents/.github/workflows/release.yml" -q .content 2>/dev/null | base64 -d 2>/dev/null || true)"
-  [ -n "$out" ] || out="$(gh api "repos/$repo/contents/.github/workflows/release.yml" -q .content 2>/dev/null | base64 -d 2>/dev/null || true)"
-  printf '%s' "$out"
+  local repo="$1" i out
+  for i in 1 2 3 4; do
+    out="$(gh api "repos/$repo/contents/.github/workflows/release.yml" -H "Accept: application/vnd.github.raw" 2>/dev/null)"
+    if [ -n "$out" ]; then printf '%s' "$out"; return 0; fi
+    sleep 0.5
+  done
+  return 0
 }
 
 echo "Discovering consumers across kfet repos..."
-mapfile -t ALL < <(gh repo list kfet --limit 300 --no-archived --json nameWithOwner -q '.[].nameWithOwner')
 CONSUMERS=()
-for repo in "${ALL[@]}"; do
+for repo in $(gh repo list kfet --limit 300 --no-archived --json nameWithOwner -q '.[].nameWithOwner'); do
   if fetch_release_yml "$repo" | grep -q 'kfet/gha/release-guard@'; then CONSUMERS+=("$repo"); fi
 done
 [ "${#CONSUMERS[@]}" -gt 0 ] || { echo "No consumers found."; exit 0; }
@@ -34,8 +37,8 @@ for repo in "${CONSUMERS[@]}"; do
   git clone -q --depth 1 "https://github.com/$repo" "$d" || { echo "  $repo: clone FAILED"; continue; }
   wf="$d/.github/workflows/release.yml"
   sed -i.bak -E "s#(kfet/gha/release-guard@)[0-9a-f]{7,40}#\1$SHA#g" "$wf" && rm -f "$wf.bak"
-  git -C "$d" diff --quiet && { echo "  $repo: already at $SHA"; continue; }
-  [ "$DRY" = 1 ] && { echo "  $repo: WOULD bump -> $SHA"; continue; }
+  if git -C "$d" diff --quiet; then echo "  $repo: already at $SHA"; continue; fi
+  if [ "$DRY" = 1 ]; then echo "  $repo: WOULD bump -> $SHA"; continue; fi
   git -C "$d" commit -qam "ci: bump kfet/gha/release-guard to $SHA"
   git -C "$d" push -q origin HEAD:main && echo "  $repo: bumped -> $SHA"
 done
