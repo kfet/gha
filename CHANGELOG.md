@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-06-07
+
+### Fixed
+
+- **Discovery rides out secondary rate limits.** `bump-consumers.sh` fetch now
+  distinguishes 404 (file absent, skip) from transient/abuse-rate-limit failures
+  (exponential backoff 1-32s) and warns loudly if a repo still cannot be read,
+  so a bump never silently misses a consumer. Verified stable at 8/8 across
+  repeated runs.
+
 ## [0.2.1] - 2026-06-07
 
 ### Fixed

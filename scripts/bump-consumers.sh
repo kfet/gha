@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Discover every kfet repo that pins kfet/gha/release-guard and bump the pin to
 # a target SHA. Discovery is dynamic — it enumerates kfet repos and reads each
-# release.yml via the GitHub API (raw media type, with retries). GitHub *code
-# search* is deliberately NOT used: its index lags fresh pushes.
+# release.yml via the GitHub API. It distinguishes a missing file (404, skip)
+# from transient/secondary-rate-limit failures (exponential-backoff retry), and
+# warns loudly if a repo can't be read after retries (so misses are never
+# silent). GitHub *code search* is NOT used: its index lags fresh pushes.
 #
 # Usage: scripts/bump-consumers.sh [<sha>] [--dry-run]
 #   <sha> defaults to kfet/gha origin/main HEAD.
@@ -12,15 +14,20 @@ for a in "$@"; do case "$a" in --dry-run) DRY=1;; *) SHA="$a";; esac; done
 [ -n "$SHA" ] || SHA="$(git ls-remote https://github.com/kfet/gha main | cut -f1)"
 echo "Target: kfet/gha/release-guard@$SHA  (dry-run=$DRY)"
 
-# raw release.yml on a repo's default branch; retry up to 4x to absorb flaky API
+# raw release.yml on a repo's default branch. 404 => absent (return empty).
+# other failures => exponential backoff (1,2,4,8,16,32s) to ride out secondary
+# rate limits; warn to stderr if still failing.
 fetch_release_yml() {
-  local repo="$1" i out
-  for i in 1 2 3 4; do
-    out="$(gh api "repos/$repo/contents/.github/workflows/release.yml" -H "Accept: application/vnd.github.raw" 2>/dev/null)"
-    if [ -n "$out" ]; then printf '%s' "$out"; return 0; fi
-    sleep 0.5
+  local repo="$1" i delay=1 body rc err
+  err="$(mktemp)"
+  for i in 1 2 3 4 5 6; do
+    body="$(gh api "repos/$repo/contents/.github/workflows/release.yml" -H "Accept: application/vnd.github.raw" 2>"$err")"; rc=$?
+    if [ $rc -eq 0 ]; then printf '%s' "$body"; rm -f "$err"; return 0; fi
+    if grep -qiE 'not found|HTTP 404' "$err"; then rm -f "$err"; return 0; fi
+    sleep "$delay"; delay=$((delay*2))
   done
-  return 0
+  echo "WARN: $repo: release.yml fetch failed after retries: $(tail -1 "$err")" >&2
+  rm -f "$err"; return 0
 }
 
 echo "Discovering consumers across kfet repos..."
