@@ -1,0 +1,12 @@
+# Repos that pin kfet/gha/release-guard@<sha> in .github/workflows/release.yml.
+# Bump them all to a new kfet/gha commit with: scripts/bump-consumers.sh [<sha>]
+# Keep this list in sync when a repo adopts or drops the shared guard.
+kfet/airan
+kfet/fir
+kfet/firpty
+kfet/harborrs
+kfet/slack-acp
+kfet/poe-acp
+kfet/burnbox
+kfet/harb
+kfet/til
