@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-06-07
+
+### Fixed
+
+- **Drop `pipefail` in `bump-consumers.sh`.** `fetch_release_yml | grep -q`
+  let `grep -q` close the pipe on first match, sending SIGPIPE (141) to the
+  upstream `printf`; under `pipefail` that became the pipeline's status, so the
+  `if` silently dropped any consumer whose `release.yml` was large enough to
+  match before the write finished (fir, harb, til, poe-acp, airan, burnbox).
+  Short files (firpty, slack-acp) slipped through, masking the bug. Discovery
+  is now reliably 8/8.
+
 ## [0.2.2] - 2026-06-07
 
 ### Fixed

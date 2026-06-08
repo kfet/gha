@@ -8,7 +8,7 @@
 #
 # Usage: scripts/bump-consumers.sh [<sha>] [--dry-run]
 #   <sha> defaults to kfet/gha origin/main HEAD.
-set -uo pipefail
+set -u
 DRY=0; SHA=""
 for a in "$@"; do case "$a" in --dry-run) DRY=1;; *) SHA="$a";; esac; done
 [ -n "$SHA" ] || SHA="$(git ls-remote https://github.com/kfet/gha main | cut -f1)"
