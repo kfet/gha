@@ -17,7 +17,16 @@ the strictly-highest semver tag. So:
    git tag --list 'v*' --sort=-v:refname | head -3
    ```
 2. Bump `VERSION` and add a dated `## [X.Y.Z]` section to `CHANGELOG.md`
-   (strictly above the previous highest version).
+   (strictly above the previous highest version) by moving the accumulated
+   `## [Unreleased]` entries into it.
+
+   **That section IS the GitHub release body**, verbatim — where the release
+   workflow derives its notes from `CHANGELOG.md` rather than letting
+   GoReleaser generate a commit list. So write the entries for someone reading
+   the release page with no access to the diff: what changed and why it
+   mattered, not a subject line. An empty or missing section means an
+   unreadable release, and repos that wire the extractor into `make publish`
+   will refuse to push the tag at all.
 3. `git commit -m "release: vX.Y.Z"`, then a signed tag and push:
    ```bash
    git tag -s vX.Y.Z -m vX.Y.Z && git push origin main && git push origin vX.Y.Z
